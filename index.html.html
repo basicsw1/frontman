@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <!-- 모바일·태블릿 완벽 대응을 위한 뷰포트 설정 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비밀 낚시 전화번호부 | FISHING SECRET LINE v10</title>
+
+    <!-- Google Fonts: 빈티지 세리프, 한글 폰트 및 제작자 표기용 타자기 폰트(Courier Prime) 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700;900&family=Playfair+Display:ital,wght@0,600;0,800;1,600&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tone.js CDN (외부 음원 없이 레트로 다이얼 기계음·연결음 생성) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                        serif: ['Playfair Display', 'Noto Serif KR', 'serif'],
+                        typewriter: ['Courier Prime', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- 3D 전화번호부 책장 넘김 & 전화기정지.png 고정 배경 + 자동 정렬 3D 투명 다이얼 회전 스타일 -->
+    <style>
+        /* 빈티지 원목 책상 질감 배경 */
+        .desk-surface {
+            background:
+                radial-gradient(circle at 20% 15%, rgba(255, 244, 224, 0.14), transparent 45%),
+                radial-gradient(circle at 80% 85%, rgba(0, 0, 0, 0.48), transparent 55%),
+                linear-gradient(180deg, #2d2219 0%, #3f2b1d 48%, #261910 100%);
+        }
+
+        /* 3D 책장 넘김 스테이지 */
+        .book-stage {
+            perspective: 1800px;
+        }
+
+        .book-leaf {
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.645, 0.045, 0.355, 1), box-shadow 0.85s ease;
+        }
+
+        .book-leaf.flipped {
+            transform: rotateY(-172deg);
+            pointer-events: none;
+        }
+
+        .leaf-face {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .leaf-back {
+            transform: rotateY(180deg);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        /* 오래된 종이 질감 패턴 */
+        .vintage-paper {
+            background-color: #f4ebd8;
+            background-image:
+                radial-gradient(rgba(120, 86, 46, 0.06) 1px, transparent 0),
+                linear-gradient(90deg, rgba(92, 61, 29, 0.14) 0%, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0) 96%, rgba(92, 61, 29, 0.12) 100%);
+            background-size: 18px 18px, 100% 100%;
+        }
+
+        /* 전화번호부 가죽 표지 질감 */
+        .leather-cover {
+            background:
+                radial-gradient(circle at 30% 20%, rgba(255, 226, 173, 0.12), transparent 50%),
+                linear-gradient(135deg, #3b2416 0%, #24150c 55%, #1a0f08 100%);
+        }
+
+        /* 다이얼 작동 중 다이얼 중심으로 미세 줌인 연출 */
+        .phone-scene-wrap {
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: 54.15% 54.2%;
+        }
+
+        .phone-scene-zoom {
+            transform: scale(1.022);
+        }
+
+        /* 통화 연결 신호 시 미세 진동 */
+        @keyframes phoneVibrate {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-1.5px, -1px) rotate(-0.3deg); }
+            50% { transform: translate(1.5px, 1px) rotate(0.3deg); }
+            75% { transform: translate(-1px, 1px) rotate(-0.2deg); }
+        }
+
+        .phone-ringing {
+            animation: phoneVibrate 0.16s ease-in-out infinite;
+        }
+
+        /* 전화기정지.png 실사 다이얼 위 투명 아크릴 휠 (중앙 십자선 카드 보존용 도넛형 반사광) */
+        .rotary-wheel {
+            transform-origin: center center;
+            will-change: transform;
+            background: radial-gradient(
+                circle at center,
+                transparent 0%,
+                transparent 43%,
+                rgba(255, 255, 255, 0.14) 46%,
+                rgba(255, 255, 255, 0.04) 76%,
+                rgba(255, 255, 255, 0.24) 94%,
+                rgba(0, 0, 0, 0.14) 100%
+            );
+            box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.25), 0 3px 10px rgba(0, 0, 0, 0.22);
+        }
+
+        /* 드래그 앤 드롭 활성 테두리 */
+        .drop-active {
+            outline: 3px dashed #f59e0b;
+            outline-offset: -6px;
+        }
+    </style>
+</head>
+<body class="desk-surface min-h-screen text-amber-50 font-sans antialiased overflow-x-hidden selection:bg-amber-500/30">
+
+    <!-- ==================== 상단 유틸리티 바 ==================== -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-[#1e140d]/85 border-b border-amber-200/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- 좌측 타이틀 -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-serif font-bold tracking-wide text-amber-100">
+                        FISHING SECRET DIRECTORY
+                    </h1>
+                    <p class="text-[11px] text-amber-200/55">v10 · EST. 2026</p>
+                </div>
+            </div>
+
+            <!-- 우측 필수 기능 버튼 -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- [숨김 처리됨] 배경 사진 선택 버튼 — 다시 보이게 하려면 아래 label에서 hidden과 style="display: none;"만 제거하세요 -->
+                <label id="fixedPhotoUploadBtn" for="fixedPhotoUpload"
+                    style="display: none;"
+                    class="hidden cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                    <span id="uploadStatusLabel">배경 사진 선택</span>
+                </label>
+                <input id="fixedPhotoUpload" type="file" accept="image/*" class="hidden">
+
+                <!-- 회전 오버레이 토글 -->
+                <button id="toggleOverlayBtn" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-800/80 hover:bg-stone-700/80 text-amber-100 border border-amber-200/15 transition-colors">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    회전효과: ON
+                </button>
+
+                <!-- 사운드 토글 -->
+                <button id="soundToggleBtn" type="button" aria-label="효과음 켜기 또는 끄기"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-800/80 hover:bg-stone-700/80 text-amber-100 border border-amber-200/15 transition-colors">
+                    <svg id="soundOnIcon" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="soundOffIcon" class="w-4 h-4 text-stone-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                    <span id="soundLabel">소리 ON</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== 1단계: 인덱스 메인 화면 (전화번호부 + 전화기정지.png 고정 스테이지) ==================== -->
+    <main id="introView" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 transition-opacity duration-700">
+
+        <!-- 원클릭 자동 시연 버튼 -->
+        <div class="mb-6 flex justify-end">
+            <button id="quickDemoBtn" type="button"
+                class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/90 hover:bg-amber-400 text-stone-950 shadow-md transition-all active:scale-95">
+                ⚡ 자동 시연
+            </button>
+        </div>
+
+        <!-- 좌측: 3D 전화번호부 / 우측: 전화기정지.png 1:1 고정 실사 전화기 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+
+            <!-- ==================== 좌측 영역: 3D 페이지 플립 전화번호부 ==================== -->
+            <section class="lg:col-span-6 flex flex-col items-center">
+                <div class="w-full max-w-[440px]">
+                    <!-- 3D 책장 무대 -->
+                    <div class="book-stage relative w-full h-[510px] sm:h-[540px] select-none">
+
+                        <!-- 책 뒤판 두께 그림자 -->
+                        <div class="absolute inset-0 translate-x-2 translate-y-2 rounded-r-3xl rounded-l-lg bg-[#140c07] border border-amber-900/40 shadow-2xl"></div>
+
+                        <!-- ========== PAGE 3 (맨 바닥 장): 영문 암호 생성기 ========== -->
+                        <div class="absolute inset-0 rounded-r-3xl rounded-l-lg vintage-paper text-stone-800 border-2 border-[#b79c73] shadow-inner p-6 sm:p-7 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between border-b-2 border-stone-800/20 pb-2.5">
+                                    <span class="text-xs font-bold tracking-widest uppercase text-amber-900/70">PAGE 03 · CIPHER LAB</span>
+                                    <span class="text-xs font-serif font-bold text-stone-600">암호 생성기</span>
+                                </div>
+
+                                <h2 class="mt-4 text-xl font-serif font-extrabold text-stone-900">직접 암호 걸기</h2>
+                                <p class="mt-1.5 text-xs text-stone-600 leading-relaxed">
+                                    영문 알파벳을 입력하면 암호 숫자로 자동 변환됩니다.
+                                </p>
+
+                                <div class="mt-5 space-y-3">
+                                    <label for="customWordInput" class="block text-xs font-bold text-stone-700">영문 코드 (예: FISHING, HOOK, SEA)</label>
+                                    <input id="customWordInput" type="text" maxlength="10" value="FISHING"
+                                        placeholder="영문 알파벳 입력"
+                                        class="w-full px-4 py-3 rounded-xl bg-white/80 border-2 border-amber-900/25 text-stone-900 font-bold tracking-widest uppercase focus:outline-none focus:border-amber-700">
+
+                                    <div class="p-4 rounded-2xl bg-amber-900/10 border border-amber-900/20 text-center">
+                                        <p class="text-[11px] font-semibold text-amber-900/70">암호 전화번호</p>
+                                        <p id="customCipherOutput" class="mt-1 text-2xl font-serif font-black tracking-[0.2em] text-stone-900">347-4464</p>
+                                    </div>
+
+                                    <button id="dialCustomWordBtn" type="button"
+                                        class="w-full py-3.5 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-200 font-bold text-sm shadow-md transition-all active:scale-95">
+                                        이 번호로 다이얼 돌리기
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-stone-800/15 flex items-center justify-between gap-2">
+                                <button type="button" data-flip-prev
+                                    class="px-3.5 py-2.5 rounded-xl bg-stone-800/10 hover:bg-stone-800/20 text-stone-800 text-xs font-bold transition-colors">
+                                    ← 이전 장
+                                </button>
+                                <button type="button" data-flip-cover
+                                    class="px-3.5 py-2.5 rounded-xl bg-amber-800/15 hover:bg-amber-800/25 text-amber-950 text-xs font-bold transition-colors">
+                                    표지로 덮기
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ========== PAGE 2 (세 번째 잎): 추가 비밀 회선 ========== -->
+                        <div id="leaf-2" class="book-leaf absolute inset-0 z-10">
+                            <div class="leaf-face absolute inset-0 rounded-r-3xl rounded-l-lg vintage-paper text-stone-800 border-2 border-[#b79c73] shadow-xl p-6 sm:p-7 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-center justify-between border-b-2 border-stone-800/20 pb-2.5">
+                                        <span class="text-xs font-bold tracking-widest uppercase text-amber-900/70">PAGE 02 · EXTRA LINES</span>
+                                        <span class="text-xs font-serif font-bold text-stone-600">비밀 회선 목록</span>
+                                    </div>
+
+                                    <h2 class="mt-4 text-xl font-serif font-extrabold text-stone-900">추가 비밀 회선</h2>
+
+                                    <div class="mt-4 space-y-3">
+                                        <!-- BAIT -->
+                                        <button type="button" data-dial-word="BAIT" data-dial-number="2248" data-dest-title="비밀 미끼 창고 (BAIT)" data-dest-desc="특제 미끼 조합 보관실 회선에 연결되었습니다."
+                                            class="w-full text-left p-3.5 rounded-2xl bg-white/75 hover:bg-amber-100/90 border border-amber-900/20 hover:border-amber-700 transition-all group shadow-sm">
+                                            <div class="flex items-center justify-between">
+                                                <div>
+                                                    <span class="text-[11px] font-bold text-amber-800 tracking-widest">B · A · I · T</span>
+                                                    <p class="text-sm font-bold text-stone-900">비밀 미끼 창고</p>
+                                                </div>
+                                                <div class="text-right">
+                                                    <span class="text-lg font-serif font-black text-stone-900 group-hover:text-amber-800">2248</span>
+                                                    <p class="text-[10px] text-amber-800 font-semibold">DIAL →</p>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        <!-- LAKE -->
+                                        <button type="button" data-dial-word="LAKE" data-dial-number="5253" data-dest-title="안개 낀 비밀 호수 (LAKE)" data-dest-desc="비공개 대물 포인트 좌표가 열렸습니다."
+                                            class="w-full text-left p-3.5 rounded-2xl bg-white/75 hover:bg-amber-100/90 border border-amber-900/20 hover:border-amber-700 transition-all group shadow-sm">
+                                            <div class="flex items-center justify-between">
+                                                <div>
+                                                    <span class="text-[11px] font-bold text-amber-800 tracking-widest">L · A · K · E</span>
+                                                    <p class="text-sm font-bold text-stone-900">비밀 호수 포인트</p>
+                                                </div>
+                                                <div class="text-right">
+                                                    <span class="text-lg font-serif font-black text-stone-900 group-hover:text-amber-800">5253</span>
+                                                    <p class="text-[10px] text-amber-800 font-semibold">DIAL →</p>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        <!-- CAST -->
+                                        <button type="button" data-dial-word="CAST" data-dial-number="2278" data-dest-title="출조 기록실 (CAST)" data-dest-desc="오늘의 물때·수온·조황 일지에 접속했습니다."
+                                            class="w-full text-left p-3.5 rounded-2xl bg-white/75 hover:bg-amber-100/90 border border-amber-900/20 hover:border-amber-700 transition-all group shadow-sm">
+                                            <div class="flex items-center justify-between">
+                                                <div>
+                                                    <span class="text-[11px] font-bold text-amber-800 tracking-widest">C · A · S · T</span>
+                                                    <p class="text-sm font-bold text-stone-900">오늘의 출조 일지</p>
+                                                </div>
+                                                <div class="text-right">
+                                                    <span class="text-lg font-serif font-black text-stone-900 group-hover:text-amber-800">2278</span>
+                                                    <p class="text-[10px] text-amber-800 font-semibold">DIAL →</p>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="pt-4 border-t border-stone-800/15 flex items-center justify-between gap-2">
+                                    <button type="button" data-flip-prev
+                                        class="px-3.5 py-2.5 rounded-xl bg-stone-800/10 hover:bg-stone-800/20 text-stone-800 text-xs font-bold transition-colors">
+                                        ← FISHING 페이지
+                                    </button>
+                                    <button type="button" data-flip-next
+                                        class="px-3.5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-200 text-xs font-bold transition-colors">
+                                        직접 암호 입력 →
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="leaf-back absolute inset-0 rounded-l-3xl rounded-r-lg bg-[#e9dec5] border-2 border-[#b79c73] shadow-inner"></div>
+                        </div>
+
+                        <!-- ========== PAGE 1 (두 번째 잎): 메인 FISHING 암호 페이지 ========== -->
+                        <div id="leaf-1" class="book-leaf absolute inset-0 z-20">
+                            <div class="leaf-face absolute inset-0 rounded-r-3xl rounded-l-lg vintage-paper text-stone-800 border-2 border-[#b79c73] shadow-xl p-6 sm:p-7 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-center justify-between border-b-2 border-stone-800/20 pb-2.5">
+                                        <span class="text-xs font-bold tracking-widest uppercase text-amber-900/70">PAGE 01 · SECTION F</span>
+                                        <span class="px-2 py-0.5 rounded bg-rose-800/15 text-rose-900 text-[10px] font-extrabold tracking-wider border border-rose-800/30">TOP SECRET</span>
+                                    </div>
+
+                                    <!-- 알파벳-숫자 암호표 -->
+                                    <div class="mt-3.5 p-3 rounded-2xl bg-stone-900/5 border border-stone-800/15">
+                                        <p class="text-[11px] font-bold text-stone-700 mb-1.5">CIPHER KEY (ALPHABET → DIGIT)</p>
+                                        <div class="grid grid-cols-4 gap-1 text-[10px] font-semibold text-stone-700 text-center">
+                                            <div class="bg-white/70 rounded-lg py-1"><b class="text-amber-900">2</b> ABC</div>
+                                            <div class="bg-amber-200/70 rounded-lg py-1 ring-1 ring-amber-700/40"><b class="text-amber-950">3</b> DEF</div>
+                                            <div class="bg-amber-200/70 rounded-lg py-1 ring-1 ring-amber-700/40"><b class="text-amber-950">4</b> GHI</div>
+                                            <div class="bg-white/70 rounded-lg py-1"><b class="text-amber-900">5</b> JKL</div>
+                                            <div class="bg-amber-200/70 rounded-lg py-1 ring-1 ring-amber-700/40"><b class="text-amber-950">6</b> MNO</div>
+                                            <div class="bg-amber-200/70 rounded-lg py-1 ring-1 ring-amber-700/40"><b class="text-amber-950">7</b> PQRS</div>
+                                            <div class="bg-white/70 rounded-lg py-1"><b class="text-amber-900">8</b> TUV</div>
+                                            <div class="bg-white/70 rounded-lg py-1"><b class="text-amber-900">9</b> WXYZ</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 핵심 클릭 카드: FISHING -> 347-4464 -->
+                                    <div class="mt-4">
+                                        <button id="mainFishingDialBtn" type="button"
+                                            data-dial-word="FISHING"
+                                            data-dial-number="3474464"
+                                            data-dest-title="비밀 낚시 아지트 (FISHING CLUB)"
+                                            data-dest-desc="암호 [F-I-S-H-I-N-G / 347-4464] 인증이 완료되었습니다."
+                                            class="w-full text-left p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/90 hover:from-amber-100 hover:to-amber-200/90 border-2 border-amber-800/50 hover:border-amber-700 shadow-md hover:shadow-lg transition-all active:scale-[0.98] group">
+
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <span class="inline-block px-2 py-0.5 rounded-md bg-stone-900 text-amber-300 text-[10px] font-bold tracking-widest">MAIN ACCESS</span>
+                                                    <h3 class="mt-1.5 text-lg sm:text-xl font-serif font-black text-stone-900">
+                                                        낚시 비밀 직통 회선
+                                                    </h3>
+                                                </div>
+                                                <span class="w-10 h-10 rounded-full bg-amber-800 text-amber-50 flex items-center justify-center shadow group-hover:scale-110 transition-transform flex-shrink-0">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                                    </svg>
+                                                </span>
+                                            </div>
+
+                                            <!-- 알파벳 ↔ 숫자 매칭 7자리 -->
+                                            <div class="mt-3.5 grid grid-cols-7 gap-1 text-center">
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">F</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">3</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">I</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">4</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">S</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">7</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">H</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">4</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">I</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">4</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">N</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">6</div>
+                                                </div>
+                                                <div class="py-1.5 rounded-lg bg-white/90 border border-amber-900/20">
+                                                    <div class="text-[10px] font-bold text-amber-700">G</div>
+                                                    <div class="text-base font-serif font-black text-stone-900">4</div>
+                                                </div>
+                                            </div>
+
+                                            <div class="mt-3 flex items-center justify-between text-xs font-bold text-amber-900">
+                                                <span>TEL. 347 - 4464</span>
+                                                <span class="underline underline-offset-4">CALL →</span>
+                                            </div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-stone-800/15 flex items-center justify-between gap-2">
+                                    <button type="button" data-flip-prev
+                                        class="px-3.5 py-2.5 rounded-xl bg-stone-800/10 hover:bg-stone-800/20 text-stone-800 text-xs font-bold transition-colors">
+                                        ← 표지 닫기
+                                    </button>
+                                    <button type="button" data-flip-next
+                                        class="px-3.5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-200 text-xs font-bold transition-colors">
+                                        다음 장 →
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="leaf-back absolute inset-0 rounded-l-3xl rounded-r-lg bg-[#e9dec5] border-2 border-[#b79c73] shadow-inner"></div>
+                        </div>
+
+                        <!-- ========== PAGE 0 (표지): EST. 2026 빈티지 가죽 전화번호부 표지 ========== -->
+                        <div id="leaf-0" class="book-leaf absolute inset-0 z-30">
+                            <div class="leaf-face absolute inset-0 rounded-r-3xl rounded-l-lg leather-cover border-2 border-amber-600/40 shadow-2xl p-7 sm:p-9 flex flex-col justify-between cursor-pointer group"
+                                 id="bookCoverTrigger">
+                                <!-- 책등 장식선 -->
+                                <div class="pointer-events-none absolute top-0 bottom-0 left-5 w-px bg-amber-400/20"></div>
+                                <div class="pointer-events-none absolute top-0 bottom-0 left-6 w-px bg-black/50"></div>
+
+                                <div class="relative h-full border border-amber-400/35 rounded-2xl p-6 flex flex-col items-center justify-between text-center">
+                                    <div class="space-y-2">
+                                        <p class="text-[11px] font-bold tracking-[0.3em] text-amber-300/80 uppercase">EST. 2026 · ARCHIVE</p>
+                                        <div class="w-16 h-px bg-amber-400/50 mx-auto"></div>
+                                    </div>
+
+                                    <div class="my-auto py-4">
+                                        <div class="w-20 h-20 mx-auto rounded-full border-2 border-amber-400/50 bg-amber-500/10 flex items-center justify-center text-amber-300 shadow-inner mb-5 group-hover:scale-105 transition-transform">
+                                            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11a4 4 0 11-8 0v-1m0 0l2.5 2M12 3a2 2 0 100 4 2 2 0 000-4zm5 6a4 4 0 014 4v5a2 2 0 01-2 2h-1.5"></path>
+                                            </svg>
+                                        </div>
+                                        <p class="text-xs font-semibold tracking-[0.25em] text-amber-200/75 uppercase">TELEPHONE DIRECTORY</p>
+                                        <h2 class="mt-2 text-2xl sm:text-3xl font-serif font-black text-amber-100 leading-snug tracking-tight">
+                                            비밀 낚시<br>전화번호부
+                                        </h2>
+                                    </div>
+
+                                    <div class="w-full">
+                                        <div class="inline-flex items-center justify-center gap-2 w-full py-3.5 px-5 rounded-xl bg-amber-500 group-hover:bg-amber-400 text-stone-950 font-extrabold text-sm shadow-lg shadow-black/40 transition-all">
+                                            <span>OPEN DIRECTORY</span>
+                                            <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="leaf-back absolute inset-0 rounded-l-3xl rounded-r-lg bg-[#2e1c11] border-2 border-amber-700/30 shadow-inner"></div>
+                        </div>
+
+                    </div>
+
+                    <!-- 페이지 인디케이터 -->
+                    <div class="mt-4 flex items-center justify-center gap-2 text-xs text-amber-200/70">
+                        <span id="pageIndicatorText" class="font-semibold">표지 (0 / 3)</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 우측 영역: 전화기정지.png 1:1 고정 배경 + 자동 정렬 다이얼 ==================== -->
+            <section class="lg:col-span-6 flex flex-col items-center">
+                <div class="w-full max-w-[490px]">
+
+                    <!-- 상단 실시간 암호 해독 모니터 -->
+                    <div class="mb-4 p-4 rounded-2xl bg-black/40 border border-amber-200/15 backdrop-blur-sm">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <span class="text-xs font-bold text-amber-300 tracking-wider uppercase flex items-center gap-2">
+                                <span id="statusLed" class="w-2.5 h-2.5 rounded-full bg-amber-400/60"></span>
+                                <span id="dialStatusText">OFF-HOOK · 347-4464</span>
+                            </span>
+                            <button id="resetDialBtn" type="button"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-200/15 transition-colors">
+                                초기화
+                            </button>
+                        </div>
+
+                        <!-- 암호 슬롯 -->
+                        <div id="cipherSlots" class="grid grid-cols-7 gap-1.5"></div>
+                    </div>
+
+                    <!-- 실사 전화기 고정 스테이지 (1:1 정사각형 — 전화기정지.png 원본 비율 완벽 일치) -->
+                    <div id="phonePhotoStage"
+                         class="relative w-full aspect-square rounded-3xl overflow-hidden border-2 border-amber-200/20 shadow-2xl shadow-black/70 bg-[#2b221a]">
+
+                        <!-- 내부 씬 래퍼 (다이얼 시 미세 줌인) -->
+                        <div id="phoneSceneWrap" class="phone-scene-wrap absolute inset-0 w-full h-full">
+
+                            <!-- 고정 배경 실사 이미지 (전화기정지.png) -->
+                            <img id="fixedPhoneImg"
+                                 alt="수화기가 들린 베이지 로터리 다이얼 전화기 고정 실사"
+                                 class="absolute inset-0 w-full h-full object-cover select-none pointer-events-none">
+
+                            <!-- 전화기정지.png 정밀 자동 정렬 3D 투명 회전 다이얼 -->
+                            <div id="rotaryDialOverlay"
+                                 class="absolute z-10 aspect-square pointer-events-auto transition-all duration-300"
+                                 style="left: 54.15%; top: 54.2%; width: 27.5%; transform: translate(-50%, -50%) perspective(520px) rotateX(34.5deg);">
+
+                                <!-- 회전하는 투명 아크릴 휠 -->
+                                <div id="rotaryWheel" class="rotary-wheel relative w-full h-full rounded-full border border-white/40">
+                                    <!-- 10개 손가락 구멍 (실사 구멍 각도와 1:1 자동 매칭 + 직접 클릭 가능) -->
+                                    <div id="dialHolesLayer" class="relative w-full h-full"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 아날로그 사진 가장자리 은은한 비네팅 효과 -->
+                        <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_58%,rgba(18,12,7,0.38)_100%)]"></div>
+
+                        <!-- 우측 상단: 현재 회전 숫자 배지 -->
+                        <div id="activeDigitBadge"
+                             class="opacity-0 scale-75 transition-all duration-200 absolute top-3 right-3 z-20 px-3.5 py-2 rounded-2xl bg-amber-500 text-stone-950 font-serif font-black text-lg shadow-xl">
+                            3 · F
+                        </div>
+                    </div>
+
+                    <!-- ==================== [위치 C] 전화기 하단 우측 정렬 제작자 표기 (시안 1 · 이메일 클릭 자동 복사) ==================== -->
+                    <div class="mt-3.5 flex justify-end">
+                        <div class="font-typewriter inline-flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs text-amber-200/80">
+                            <span class="tracking-[0.14em]">
+                                CREATED BY <strong class="text-amber-300 font-bold">fromtman</strong>
+                            </span>
+                            <span class="text-amber-200/30 select-none">|</span>
+                            <button id="copyCreatorEmailBtn" type="button"
+                                title="클릭하면 이메일 주소가 자동 복사됩니다"
+                                class="inline-flex items-center gap-1.5 py-1 px-2 -mr-2 rounded-lg tracking-[0.06em] text-amber-100/75 hover:text-amber-300 hover:bg-amber-400/10 underline decoration-amber-400/35 underline-offset-4 transition-colors cursor-pointer">
+                                <span>basicsw1@gmail.com</span>
+                                <svg class="w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ==================== 전화 연결 중 시네마틱 오버레이 ==================== -->
+    <div id="connectingOverlay"
+         class="fixed inset-0 z-50 hidden items-center justify-center bg-[#140d08]/95 backdrop-blur-md p-6 text-center transition-opacity duration-500">
+        <div class="max-w-md w-full space-y-5">
+            <div class="w-20 h-20 mx-auto rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 animate-pulse">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                </svg>
+            </div>
+            <p class="text-xs font-bold tracking-[0.3em] text-amber-400 uppercase">DIALING COMPLETE · CONNECTING</p>
+            <h2 id="connectingWordTitle" class="text-3xl font-serif font-black text-amber-50">F · I · S · H · I · N · G</h2>
+            <p id="connectingSubText" class="text-sm text-amber-200/75">회선 연결 완료</p>
+            <div class="w-56 h-1.5 mx-auto rounded-full bg-amber-950 overflow-hidden">
+                <div id="connectProgressBar" class="h-full w-0 bg-amber-400 transition-all duration-1000 ease-out"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2단계: 연결 완료 후 이동하는 다음 페이지 ==================== -->
+    <section id="nextPageView" class="hidden min-h-[calc(100vh-64px)] max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div class="rounded-3xl bg-[#1c140e]/90 border border-amber-300/25 shadow-2xl overflow-hidden">
+            <div class="relative p-8 sm:p-12 bg-gradient-to-br from-[#2b1f14] via-[#1c2826] to-[#11191a] border-b border-amber-200/15">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold mb-5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    ACCESS GRANTED
+                </div>
+
+                <h2 id="destPageTitle" class="text-3xl sm:text-4xl lg:text-5xl font-serif font-black text-amber-50 leading-tight">
+                    비밀 낚시 아지트 (FISHING CLUB)
+                </h2>
+                <p id="destPageDesc" class="mt-4 max-w-2xl text-sm sm:text-base text-amber-100/80 leading-relaxed">
+                    암호 [F-I-S-H-I-N-G / 347-4464] 인증이 완료되었습니다.
+                </p>
+
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                    <div class="px-4 py-2.5 rounded-xl bg-black/40 border border-amber-300/25 text-xs font-semibold text-amber-200">
+                        CODE: <span id="destCipherBadge" class="font-bold text-amber-400 ml-1">FISHING (347-4464)</span>
+                    </div>
+                    <button id="backToDirectoryBtn" type="button"
+                        class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs sm:text-sm shadow-lg transition-all active:scale-95">
+                        ← 전화번호부로 돌아가기
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-8 sm:p-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <article class="p-6 rounded-2xl bg-white/5 border border-amber-200/10">
+                    <p class="text-xs font-bold text-amber-400 tracking-wider uppercase">SPOT 01</p>
+                    <h3 class="mt-2 text-lg font-serif font-bold text-amber-50">비밀 출조 포인트</h3>
+                    <p class="mt-2 text-sm text-amber-100/70 leading-relaxed">
+                        새벽 물안개 상류 수초 지대 · 수온 16℃ · 남동풍 약함.
+                    </p>
+                </article>
+                <article class="p-6 rounded-2xl bg-white/5 border border-amber-200/10">
+                    <p class="text-xs font-bold text-amber-400 tracking-wider uppercase">SPOT 02</p>
+                    <h3 class="mt-2 text-lg font-serif font-bold text-amber-50">회원 조황 아카이브</h3>
+                    <p class="mt-2 text-sm text-amber-100/70 leading-relaxed">
+                        비밀 회선 인증 회원 전용 대물 기록 및 채비 리포트.
+                    </p>
+                </article>
+                <article class="p-6 rounded-2xl bg-white/5 border border-amber-200/10">
+                    <p class="text-xs font-bold text-amber-400 tracking-wider uppercase">NEXT URL</p>
+                    <h3 class="mt-2 text-lg font-serif font-bold text-amber-50">외부 페이지 자동 이동</h3>
+                    <p class="mt-2 text-sm text-amber-100/70 leading-relaxed">
+                        코드 상단 <code class="text-amber-300">EXTERNAL_NEXT_URL</code>에 주소를 입력하면 다이얼 완료 직후 자동 이동합니다.
+                    </p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 토스트 알림 영역 (alert 미사용) ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100%-2.5rem)]"></div>
+
+    <!-- ==================== 전체 인터랙션 및 전화기정지.png 고정 + 다이얼 자동 정렬 스크립트 ==================== -->
+    <script>
+        /**
+         * =========================================================================
+         * [설정 영역]
+         * - EXTERNAL_NEXT_URL: 다이얼 완료 후 이동할 외부 페이지 주소(예: "main.html").
+         *   비워두면 내장된 다음 페이지로 이동합니다.
+         * - FIXED_BG_IMAGE_URL: Postimages 등에서 발급받은 직접 이미지 링크(.png/.jpg)를 넣으면
+         *   어떤 기기·브라우저에서 열어도 클릭 없이 영구 고정됩니다.
+         * - LOCAL_FIXED_PHOTO: 같은 폴더에 '전화기정지.png'가 있으면 클릭 없이 자동 고정됩니다.
+         * =========================================================================
+         */
+        const EXTERNAL_NEXT_URL = "";
+        const FIXED_BG_IMAGE_URL = "";
+        const LOCAL_FIXED_PHOTO = "전화기정지.png";
+        const CREATOR_EMAIL = "basicsw1@gmail.com";
+
+        // 미리보기에서 전화기정지.png 연결 전 표시되는 동종 베이지 실사 백업 이미지
+        const STOCK_REAL_PHOTO_PRIMARY = "https://commons.wikimedia.org/wiki/Special:FilePath/Cortelco_Model_500_Rotary_Phone.jpg?width=1000";
+        const STOCK_REAL_PHOTO_BACKUP = "https://commons.wikimedia.org/wiki/Special:FilePath/WE500dialphone.jpg?width=1000";
+        const STOCK_REAL_PHOTO_FALLBACK = "https://placehold.co/900x900/3b2b1e/f3e5c8?text=Phone+Image";
+
+        // 이미지 종류별 1:1 정사각형 기준 투명 회전 다이얼 자동 정렬 좌표
+        const DIAL_AUTO_PRESETS = {
+            // 1) '전화기정지.png' (1:1 수화기 들림 실사) 정밀 측정 좌표
+            fixedUserPhoto: {
+                left: '54.15%',
+                top: '54.2%',
+                width: '27.5%',
+                tiltX: 34.5
+            },
+            // 2) 미리보기용 백업 스톡 실사 좌표
+            stockPhoto: {
+                left: '50.2%',
+                top: '62.5%',
+                width: '35.5%',
+                tiltX: 28
+            }
+        };
+
+        // v7~v9과 동일한 IndexedDB 키를 공유해 기존에 연결해 둔 전화기정지.png를 자동으로 이어서 불러옴
+        const IDB_NAME = 'FishingDirectoryFixedPhotoDB_v7';
+        const IDB_STORE = 'photos';
+        const IDB_KEY = 'fixedPhoneBg';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                // -------------------- 1. 핵심 상태 정의 --------------------
+                let currentPage = 0;
+                const totalPages = 3;
+
+                let isDialing = false;
+                let dialSessionId = 0;
+                let soundEnabled = true;
+                let overlayEnabled = true;
+                let manualEnteredDigits = "";
+
+                let isUsingFixedUserPhoto = false;
+                let currentBlobUrl = null;
+                let stockFallbackStep = 0;
+
+                // 전화기 영문 키패드 암호 매핑 (ITU E.161)
+                const LETTER_TO_DIGIT = {
+                    A: '2', B: '2', C: '2',
+                    D: '3', E: '3', F: '3',
+                    G: '4', H: '4', I: '4',
+                    J: '5', K: '5', L: '5',
+                    M: '6', N: '6', O: '6',
+                    P: '7', Q: '7', R: '7', S: '7',
+                    T: '8', U: '8', V: '8',
+                    W: '9', X: '9', Y: '9', Z: '9'
+                };
+
+                // 전화기정지.png의 실제 10개 손가락 구멍 각도(12시=0도) & 손가락 멈춤쇠(+145도)까지의 회전량
+                const DIAL_CONFIG = {
+                    '1': { posAngle: 53,    spinDeg: 92,  pulses: 1 },
+                    '2': { posAngle: 26.5,  spinDeg: 119, pulses: 2 },
+                    '3': { posAngle: 0,     spinDeg: 145, pulses: 3 },
+                    '4': { posAngle: -26.5, spinDeg: 172, pulses: 4 },
+                    '5': { posAngle: -53,   spinDeg: 198, pulses: 5 },
+                    '6': { posAngle: -80,   spinDeg: 225, pulses: 6 },
+                    '7': { posAngle: -107,  spinDeg: 252, pulses: 7 },
+                    '8': { posAngle: -133,  spinDeg: 278, pulses: 8 },
+                    '9': { posAngle: -158,  spinDeg: 303, pulses: 9 },
+                    '0': { posAngle: -182,  spinDeg: 327, pulses: 10 }
+                };
+
+                // -------------------- 2. DOM 요소 참조 --------------------
+                const leaves = [
+                    document.getElementById('leaf-0'),
+                    document.getElementById('leaf-1'),
+                    document.getElementById('leaf-2')
+                ];
+                const bookCoverTrigger = document.getElementById('bookCoverTrigger');
+                const pageIndicatorText = document.getElementById('pageIndicatorText');
+
+                const phonePhotoStage = document.getElementById('phonePhotoStage');
+                const phoneSceneWrap = document.getElementById('phoneSceneWrap');
+                const fixedPhoneImg = document.getElementById('fixedPhoneImg');
+
+                const rotaryDialOverlay = document.getElementById('rotaryDialOverlay');
+                const rotaryWheel = document.getElementById('rotaryWheel');
+                const dialHolesLayer = document.getElementById('dialHolesLayer');
+
+                const cipherSlots = document.getElementById('cipherSlots');
+                const dialStatusText = document.getElementById('dialStatusText');
+                const statusLed = document.getElementById('statusLed');
+                const activeDigitBadge = document.getElementById('activeDigitBadge');
+
+                const introView = document.getElementById('introView');
+                const connectingOverlay = document.getElementById('connectingOverlay');
+                const connectingWordTitle = document.getElementById('connectingWordTitle');
+                const connectingSubText = document.getElementById('connectingSubText');
+                const connectProgressBar = document.getElementById('connectProgressBar');
+
+                const nextPageView = document.getElementById('nextPageView');
+                const destPageTitle = document.getElementById('destPageTitle');
+                const destPageDesc = document.getElementById('destPageDesc');
+                const destCipherBadge = document.getElementById('destCipherBadge');
+                const backToDirectoryBtn = document.getElementById('backToDirectoryBtn');
+
+                const fixedPhotoUpload = document.getElementById('fixedPhotoUpload');
+                const uploadStatusLabel = document.getElementById('uploadStatusLabel');
+                const toggleOverlayBtn = document.getElementById('toggleOverlayBtn');
+                const soundToggleBtn = document.getElementById('soundToggleBtn');
+                const soundOnIcon = document.getElementById('soundOnIcon');
+                const soundOffIcon = document.getElementById('soundOffIcon');
+                const soundLabel = document.getElementById('soundLabel');
+                const quickDemoBtn = document.getElementById('quickDemoBtn');
+                const resetDialBtn = document.getElementById('resetDialBtn');
+                const copyCreatorEmailBtn = document.getElementById('copyCreatorEmailBtn');
+
+                const customWordInput = document.getElementById('customWordInput');
+                const customCipherOutput = document.getElementById('customCipherOutput');
+                const dialCustomWordBtn = document.getElementById('dialCustomWordBtn');
+                const toastContainer = document.getElementById('toastContainer');
+
+                // -------------------- 3. 유틸리티: 토스트, 대기, 이메일 자동 복사, IndexedDB --------------------
+                function showToast(message, type = 'info') {
+                    const toast = document.createElement('div');
+                    const colorClass = type === 'success'
+                        ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100'
+                        : type === 'error'
+                            ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+                            : 'bg-stone-900/95 border-amber-400/40 text-amber-100';
+
+                    toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${colorClass}`;
+                    toast.textContent = message;
+                    toastContainer.appendChild(toast);
+
+                    requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+                    setTimeout(() => {
+                        toast.classList.add('translate-y-2', 'opacity-0');
+                        setTimeout(() => toast.remove(), 300);
+                    }, 3000);
+                }
+
+                /**
+                 * iFrame·모바일 환경에서도 안정적으로 동작하는 이메일 클립보드 자동 복사 함수
+                 */
+                function copyCreatorEmail() {
+                    const tempInput = document.createElement('textarea');
+                    tempInput.value = CREATOR_EMAIL;
+                    tempInput.setAttribute('readonly', '');
+                    tempInput.style.position = 'fixed';
+                    tempInput.style.top = '-9999px';
+                    tempInput.style.left = '-9999px';
+                    document.body.appendChild(tempInput);
+
+                    tempInput.focus();
+                    tempInput.select();
+                    tempInput.setSelectionRange(0, tempInput.value.length);
+
+                    let copied = false;
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (e) {
+                        copied = false;
+                    }
+                    document.body.removeChild(tempInput);
+
+                    if (copied) {
+                        showToast(`이메일 주소(${CREATOR_EMAIL})가 복사되었습니다.`, 'success');
+                    } else {
+                        showToast(`이메일: ${CREATOR_EMAIL}`, 'info');
+                    }
+                }
+
+                if (copyCreatorEmailBtn) {
+                    copyCreatorEmailBtn.addEventListener('click', copyCreatorEmail);
+                }
+
+                const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+                function openPhotoDB() {
+                    return new Promise((resolve, reject) => {
+                        if (!('indexedDB' in window)) {
+                            reject(new Error('IndexedDB 미지원'));
+                            return;
+                        }
+                        const req = indexedDB.open(IDB_NAME, 1);
+                        req.onupgradeneeded = () => {
+                            const db = req.result;
+                            if (!db.objectStoreNames.contains(IDB_STORE)) {
+                                db.createObjectStore(IDB_STORE);
+                            }
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => reject(req.error);
+                    });
+                }
+
+                async function savePhotoToDB(file) {
+                    try {
+                        const db = await openPhotoDB();
+                        await new Promise((resolve, reject) => {
+                            const tx = db.transaction(IDB_STORE, 'readwrite');
+                            tx.objectStore(IDB_STORE).put({ blob: file, name: file.name }, IDB_KEY);
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => reject(tx.error);
+                        });
+                    } catch (e) {
+                        // 샌드박스 환경에서 저장이 막혀도 현재 세션 표시는 정상 유지
+                    }
+                }
+
+                async function loadPhotoFromDB() {
+                    try {
+                        const db = await openPhotoDB();
+                        return await new Promise((resolve, reject) => {
+                            const tx = db.transaction(IDB_STORE, 'readonly');
+                            const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+                            req.onsuccess = () => resolve(req.result || null);
+                            req.onerror = () => reject(req.error);
+                        });
+                    } catch (e) {
+                        return null;
+                    }
+                }
+
+                // -------------------- 4. Tone.js 레트로 사운드 엔진 --------------------
+                let clickSynth = null;
+                let ringSynth = null;
+                let paperNoise = null;
+
+                async function initAudio() {
+                    if (!soundEnabled || typeof Tone === 'undefined') return;
+                    try {
+                        if (Tone.context.state !== 'running') {
+                            await Tone.start();
+                        }
+                        if (!clickSynth) {
+                            clickSynth = new Tone.MembraneSynth({
+                                pitchDecay: 0.015,
+                                octaves: 3,
+                                envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 }
+                            }).toDestination();
+                            clickSynth.volume.value = -10;
+                        }
+                        if (!ringSynth) {
+                            ringSynth = new Tone.PolySynth(Tone.Synth, {
+                                oscillator: { type: 'sine' },
+                                envelope: { attack: 0.02, decay: 0.1, sustain: 0.6, release: 0.2 }
+                            }).toDestination();
+                            ringSynth.volume.value = -14;
+                        }
+                        if (!paperNoise) {
+                            const filter = new Tone.Filter(1400, 'bandpass').toDestination();
+                            paperNoise = new Tone.NoiseSynth({
+                                noise: { type: 'pink' },
+                                envelope: { attack: 0.03, decay: 0.16, sustain: 0, release: 0.08 }
+                            }).connect(filter);
+                            paperNoise.volume.value = -16;
+                        }
+                    } catch (e) {
+                        // 오디오 초기화 실패 시 무음 진행
+                    }
+                }
+
+                function playPageFlipSound() {
+                    if (!soundEnabled) return;
+                    initAudio().then(() => {
+                        try { paperNoise && paperNoise.triggerAttackRelease('8n'); } catch (e) {}
+                    });
+                }
+
+                function playRotaryClick(pitch = 'C3') {
+                    if (!soundEnabled) return;
+                    try { clickSynth && clickSynth.triggerAttackRelease(pitch, '32n'); } catch (e) {}
+                }
+
+                function playRingbackTone() {
+                    if (!soundEnabled) return;
+                    try { ringSynth && ringSynth.triggerAttackRelease(['A4', 'B4'], '0.45'); } catch (e) {}
+                }
+
+                // -------------------- 5. 배경 사진 영구 고정 & 다이얼 좌표 자동 정렬 --------------------
+                function applyDialPreset(isUserFixed) {
+                    isUsingFixedUserPhoto = isUserFixed;
+                    const preset = isUserFixed ? DIAL_AUTO_PRESETS.fixedUserPhoto : DIAL_AUTO_PRESETS.stockPhoto;
+
+                    rotaryDialOverlay.style.left = preset.left;
+                    rotaryDialOverlay.style.top = preset.top;
+                    rotaryDialOverlay.style.width = preset.width;
+                    rotaryDialOverlay.style.transform = `translate(-50%, -50%) perspective(520px) rotateX(${preset.tiltX}deg)`;
+                    phoneSceneWrap.style.transformOrigin = `${preset.left} ${preset.top}`;
+                }
+
+                function setFixedBackground(srcUrl, isUserFixed = true) {
+                    fixedPhoneImg.src = srcUrl;
+                    applyDialPreset(isUserFixed);
+                    if (uploadStatusLabel) {
+                        uploadStatusLabel.textContent = isUserFixed ? '배경 사진 변경' : '배경 사진 선택';
+                    }
+                }
+
+                // 백업 스톡 이미지 로드 오류 시 순차 폴백
+                fixedPhoneImg.addEventListener('error', () => {
+                    if (isUsingFixedUserPhoto) return;
+                    if (stockFallbackStep === 0) {
+                        stockFallbackStep = 1;
+                        fixedPhoneImg.src = STOCK_REAL_PHOTO_BACKUP;
+                    } else if (stockFallbackStep === 1) {
+                        stockFallbackStep = 2;
+                        fixedPhoneImg.src = STOCK_REAL_PHOTO_FALLBACK;
+                    }
+                });
+
+                /**
+                 * 우선순위대로 고정 배경 사진을 자동 로드합니다:
+                 * 1) 코드에 입력된 웹 영구 링크 (FIXED_BG_IMAGE_URL)
+                 * 2) 같은 폴더의 '전화기정지.png'
+                 * 3) 이전에 브라우저에서 1회 연결해 저장된 사진 (IndexedDB)
+                 * 4) 미리보기용 백업 실사 사진
+                 */
+                async function initFixedBackgroundPhoto() {
+                    // 1순위: 웹 영구 링크
+                    if (FIXED_BG_IMAGE_URL && FIXED_BG_IMAGE_URL.trim().length > 0) {
+                        setFixedBackground(FIXED_BG_IMAGE_URL.trim(), true);
+                        return;
+                    }
+
+                    // 2순위: 같은 폴더의 '전화기정지.png' 자동 감지
+                    const localLoaded = await new Promise((resolve) => {
+                        const testImg = new Image();
+                        testImg.onload = () => resolve(true);
+                        testImg.onerror = () => resolve(false);
+                        testImg.src = LOCAL_FIXED_PHOTO;
+                    });
+
+                    if (localLoaded) {
+                        setFixedBackground(LOCAL_FIXED_PHOTO, true);
+                        return;
+                    }
+
+                    // 3순위: 브라우저에 기억된 '전화기정지.png' 자동 복원
+                    const saved = await loadPhotoFromDB();
+                    if (saved && saved.blob) {
+                        if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+                        currentBlobUrl = URL.createObjectURL(saved.blob);
+                        setFixedBackground(currentBlobUrl, true);
+                        return;
+                    }
+
+                    // 4순위: 미리보기 기본 백업 실사
+                    stockFallbackStep = 0;
+                    setFixedBackground(STOCK_REAL_PHOTO_PRIMARY, false);
+                }
+
+                /**
+                 * 사용자가 파일 선택 또는 드래그 앤 드롭으로 올린 사진을 고정 배경으로 즉시 적용 & 저장
+                 */
+                async function applyIncomingPhotoFile(fileList) {
+                    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+                    if (files.length === 0) return;
+
+                    const file = files[0];
+                    if (currentBlobUrl) {
+                        URL.revokeObjectURL(currentBlobUrl);
+                    }
+                    currentBlobUrl = URL.createObjectURL(file);
+                    setFixedBackground(currentBlobUrl, true);
+                    await savePhotoToDB(file);
+                }
+
+                fixedPhotoUpload.addEventListener('change', (e) => applyIncomingPhotoFile(e.target.files));
+
+                // 전화기 영역 드래그 앤 드롭 지원 (버튼이 숨겨져 있어도 사진 교체 가능)
+                ['dragenter', 'dragover'].forEach((evtName) => {
+                    phonePhotoStage.addEventListener(evtName, (e) => {
+                        e.preventDefault();
+                        phonePhotoStage.classList.add('drop-active');
+                    });
+                });
+                ['dragleave', 'drop'].forEach((evtName) => {
+                    phonePhotoStage.addEventListener(evtName, (e) => {
+                        e.preventDefault();
+                        phonePhotoStage.classList.remove('drop-active');
+                    });
+                });
+                phonePhotoStage.addEventListener('drop', (e) => {
+                    applyIncomingPhotoFile(e.dataTransfer.files);
+                });
+
+                // -------------------- 6. 3D 전화번호부 페이지 플립 제어 --------------------
+                function updateBookPages() {
+                    leaves.forEach((leaf, idx) => {
+                        if (idx < currentPage) {
+                            leaf.classList.add('flipped');
+                        } else {
+                            leaf.classList.remove('flipped');
+                        }
+                    });
+
+                    const pageNames = ['표지', '1장 · FISHING 비밀 회선', '2장 · 추가 비밀 회선', '3장 · 암호 생성기'];
+                    pageIndicatorText.textContent = `${pageNames[currentPage]} (${currentPage} / ${totalPages})`;
+                }
+
+                function goToPage(targetPage) {
+                    const clamped = Math.max(0, Math.min(totalPages, targetPage));
+                    if (clamped !== currentPage) {
+                        currentPage = clamped;
+                        playPageFlipSound();
+                        updateBookPages();
+                    }
+                }
+
+                bookCoverTrigger.addEventListener('click', () => goToPage(1));
+                document.querySelectorAll('[data-flip-next]').forEach((btn) => {
+                    btn.addEventListener('click', () => goToPage(currentPage + 1));
+                });
+                document.querySelectorAll('[data-flip-prev]').forEach((btn) => {
+                    btn.addEventListener('click', () => goToPage(currentPage - 1));
+                });
+                document.querySelectorAll('[data-flip-cover]').forEach((btn) => {
+                    btn.addEventListener('click', () => goToPage(0));
+                });
+
+                // -------------------- 7. 투명 다이얼 구멍 원형 배치 (실사 10개 구멍과 1:1 매칭) --------------------
+                function buildDialHoles() {
+                    dialHolesLayer.innerHTML = '';
+                    Object.entries(DIAL_CONFIG).forEach(([digit, cfg]) => {
+                        const rad = (cfg.posAngle - 90) * (Math.PI / 180);
+                        const radiusPct = 37.5;
+                        const xPct = 50 + radiusPct * Math.cos(rad);
+                        const yPct = 50 + radiusPct * Math.sin(rad);
+
+                        const holeBtn = document.createElement('button');
+                        holeBtn.type = 'button';
+                        holeBtn.dataset.holeDigit = digit;
+                        holeBtn.title = `${digit}번 다이얼`;
+                        holeBtn.className = 'dial-hole absolute w-[19.5%] h-[19.5%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/45 bg-black/10 hover:bg-amber-400/55 hover:border-amber-200 transition-colors flex items-center justify-center text-[10px] font-extrabold text-transparent hover:text-stone-950 cursor-pointer focus:outline-none';
+                        holeBtn.style.left = `${xPct}%`;
+                        holeBtn.style.top = `${yPct}%`;
+                        holeBtn.textContent = digit;
+
+                        holeBtn.addEventListener('click', () => handleManualDigitClick(digit));
+                        dialHolesLayer.appendChild(holeBtn);
+                    });
+                }
+
+                // -------------------- 8. 암호 해독 슬롯 UI 렌더링 --------------------
+                function renderCipherSlots(word, numberStr, filledCount = 0) {
+                    const letters = word.split('');
+                    const digits = numberStr.split('');
+                    const slotCount = Math.max(digits.length, 4);
+
+                    cipherSlots.style.gridTemplateColumns = `repeat(${Math.min(slotCount, 10)}, minmax(0, 1fr))`;
+                    cipherSlots.innerHTML = '';
+
+                    for (let i = 0; i < digits.length; i++) {
+                        const isFilled = i < filledCount;
+                        const isCurrent = i === filledCount && isDialing;
+                        const slot = document.createElement('div');
+                        slot.className = `py-2 px-1 rounded-xl border text-center transition-all duration-300 ${
+                            isFilled
+                                ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-inner scale-[1.03]'
+                                : isCurrent
+                                    ? 'bg-amber-500/10 border-amber-300/70 text-amber-100 animate-pulse'
+                                    : 'bg-stone-950/60 border-amber-200/10 text-stone-500'
+                        }`;
+
+                        const letterLabel = letters[i] || '•';
+                        slot.innerHTML = `
+                            <div class="text-[10px] font-bold tracking-wider ${isFilled ? 'text-amber-300' : 'text-stone-500'}">${letterLabel}</div>
+                            <div class="text-base sm:text-lg font-serif font-black">${isFilled ? digits[i] : '·'}</div>
+                        `;
+                        cipherSlots.appendChild(slot);
+                    }
+                }
+
+                // -------------------- 9. 단일 숫자 다이얼 회전 물리 애니메이션 --------------------
+                async function spinSingleDigit(digit, letterHint, sessionId) {
+                    const cfg = DIAL_CONFIG[String(digit)];
+                    if (!cfg) return;
+
+                    activeDigitBadge.textContent = letterHint ? `${digit} · ${letterHint}` : `${digit}`;
+                    activeDigitBadge.classList.remove('opacity-0', 'scale-75');
+                    activeDigitBadge.classList.add('opacity-100', 'scale-100');
+
+                    const activeHole = dialHolesLayer.querySelector(`[data-hole-digit="${digit}"]`);
+                    if (activeHole) {
+                        activeHole.classList.add('bg-amber-400/85', 'ring-2', 'ring-amber-200', '!text-stone-950');
+                    }
+
+                    // 시계방향 감기 (금속 손가락 멈춤쇠까지 회전)
+                    const windDuration = 230 + cfg.pulses * 26;
+                    rotaryWheel.style.transition = `transform ${windDuration}ms cubic-bezier(0.32, 0.08, 0.24, 1)`;
+                    rotaryWheel.style.transform = `rotate(${cfg.spinDeg}deg)`;
+                    playRotaryClick('G2');
+
+                    await wait(windDuration + 40);
+                    if (sessionId !== dialSessionId) return;
+
+                    // 원위치 복귀 + 기계 클릭 펄스
+                    const returnDuration = 220 + cfg.pulses * 34;
+                    rotaryWheel.style.transition = `transform ${returnDuration}ms linear`;
+                    rotaryWheel.style.transform = 'rotate(0deg)';
+
+                    const pulseGap = Math.max(28, Math.floor(returnDuration / Math.max(cfg.pulses, 1)));
+                    for (let p = 0; p < cfg.pulses; p++) {
+                        if (sessionId !== dialSessionId) return;
+                        playRotaryClick(p % 2 === 0 ? 'D3' : 'E3');
+                        await wait(pulseGap);
+                    }
+
+                    if (activeHole) {
+                        activeHole.classList.remove('bg-amber-400/85', 'ring-2', 'ring-amber-200', '!text-stone-950');
+                    }
+                    await wait(80);
+                }
+
+                // -------------------- 10. 전체 시퀀스: 다이얼 회전 → 연결 → 다음 페이지 --------------------
+                async function startAutoDialSequence({ word, number, destTitle, destDesc }) {
+                    if (isDialing) return;
+
+                    const cleanNumber = String(number).replace(/[^0-9]/g, '');
+                    if (!cleanNumber) {
+                        showToast('다이얼할 숫자가 올바르지 않습니다.', 'error');
+                        return;
+                    }
+
+                    await initAudio();
+                    isDialing = true;
+                    dialSessionId++;
+                    const mySession = dialSessionId;
+
+                    phoneSceneWrap.classList.add('phone-scene-zoom');
+                    statusLed.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                    dialStatusText.textContent = `DIALING [${word}]...`;
+                    renderCipherSlots(word, cleanNumber, 0);
+
+                    for (let i = 0; i < cleanNumber.length; i++) {
+                        if (mySession !== dialSessionId) return;
+
+                        const digit = cleanNumber[i];
+                        const letter = word[i] || '';
+                        dialStatusText.textContent = `${letter ? letter + ' → ' : ''}${digit}번 다이얼 (${i + 1}/${cleanNumber.length})`;
+                        renderCipherSlots(word, cleanNumber, i);
+
+                        await spinSingleDigit(digit, letter, mySession);
+                        if (mySession !== dialSessionId) return;
+
+                        renderCipherSlots(word, cleanNumber, i + 1);
+                    }
+
+                    // 다이얼 완료 → 연결 진동 & 시네마틱 오버레이
+                    activeDigitBadge.classList.add('opacity-0', 'scale-75');
+                    phonePhotoStage.classList.add('phone-ringing');
+                    dialStatusText.textContent = 'CONNECTING...';
+
+                    const spacedWord = word.split('').join(' · ');
+                    const formattedNum = cleanNumber.length === 7
+                        ? `${cleanNumber.slice(0, 3)}-${cleanNumber.slice(3)}`
+                        : cleanNumber;
+
+                    connectingWordTitle.textContent = spacedWord;
+                    connectingSubText.textContent = `[${formattedNum}] 연결됨`;
+                    connectingOverlay.classList.remove('hidden');
+                    connectingOverlay.classList.add('flex');
+
+                    requestAnimationFrame(() => {
+                        connectProgressBar.style.width = '100%';
+                    });
+
+                    playRingbackTone();
+                    await wait(650);
+                    if (mySession !== dialSessionId) return;
+                    playRingbackTone();
+                    await wait(750);
+                    if (mySession !== dialSessionId) return;
+
+                    if (EXTERNAL_NEXT_URL && EXTERNAL_NEXT_URL.trim().length > 0) {
+                        window.location.href = EXTERNAL_NEXT_URL.trim();
+                        return;
+                    }
+
+                    destPageTitle.textContent = destTitle;
+                    destPageDesc.textContent = destDesc;
+                    destCipherBadge.textContent = `${word} (${formattedNum})`;
+
+                    introView.classList.add('hidden');
+                    nextPageView.classList.remove('hidden');
+                    connectingOverlay.classList.add('hidden');
+                    connectingOverlay.classList.remove('flex');
+                    connectProgressBar.style.width = '0%';
+                    phonePhotoStage.classList.remove('phone-ringing');
+                    phoneSceneWrap.classList.remove('phone-scene-zoom');
+                    isDialing = false;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+
+                // -------------------- 11. 수동 다이얼 구멍 직접 클릭 처리 --------------------
+                async function handleManualDigitClick(digit) {
+                    if (isDialing) return;
+                    await initAudio();
+
+                    isDialing = true;
+                    dialSessionId++;
+                    const mySession = dialSessionId;
+
+                    phoneSceneWrap.classList.add('phone-scene-zoom');
+                    manualEnteredDigits = (manualEnteredDigits + digit).slice(-7);
+                    dialStatusText.textContent = `INPUT: ${manualEnteredDigits}`;
+
+                    await spinSingleDigit(digit, '', mySession);
+                    if (mySession !== dialSessionId) return;
+
+                    isDialing = false;
+                    renderCipherSlots('FISHING', manualEnteredDigits.padEnd(7, ' '), manualEnteredDigits.length);
+
+                    if (manualEnteredDigits === '3474464') {
+                        manualEnteredDigits = '';
+                        await wait(250);
+                        connectingWordTitle.textContent = 'F · I · S · H · I · N · G';
+                        connectingSubText.textContent = '[347-4464] 인증 완료';
+                        connectingOverlay.classList.remove('hidden');
+                        connectingOverlay.classList.add('flex');
+                        requestAnimationFrame(() => {
+                            connectProgressBar.style.width = '100%';
+                        });
+                        playRingbackTone();
+                        await wait(1100);
+                        introView.classList.add('hidden');
+                        nextPageView.classList.remove('hidden');
+                        connectingOverlay.classList.add('hidden');
+                        connectingOverlay.classList.remove('flex');
+                        connectProgressBar.style.width = '0%';
+                        phoneSceneWrap.classList.remove('phone-scene-zoom');
+                    }
+                }
+
+                // -------------------- 12. 전화번호부 암호 버튼 연결 --------------------
+                document.querySelectorAll('[data-dial-number]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        startAutoDialSequence({
+                            word: btn.dataset.dialWord || 'FISHING',
+                            number: btn.dataset.dialNumber,
+                            destTitle: btn.dataset.destTitle || '비밀 낚시 아지트',
+                            destDesc: btn.dataset.destDesc || '암호 인증이 완료되었습니다.'
+                        });
+                    });
+                });
+
+                // -------------------- 13. 페이지 3: 영문 암호 변환기 --------------------
+                function convertWordToCipher(rawText) {
+                    const letters = rawText.toUpperCase().replace(/[^A-Z]/g, '');
+                    const digits = letters.split('').map((ch) => LETTER_TO_DIGIT[ch] || '').join('');
+                    return { letters, digits };
+                }
+
+                function updateCustomCipherPreview() {
+                    const { digits } = convertWordToCipher(customWordInput.value);
+                    if (!digits) {
+                        customCipherOutput.textContent = '---';
+                        return;
+                    }
+                    customCipherOutput.textContent = digits.length > 3
+                        ? `${digits.slice(0, 3)}-${digits.slice(3)}`
+                        : digits;
+                }
+
+                customWordInput.addEventListener('input', updateCustomCipherPreview);
+
+                dialCustomWordBtn.addEventListener('click', () => {
+                    const { letters, digits } = convertWordToCipher(customWordInput.value);
+                    if (!digits) {
+                        showToast('영문 알파벳(A~Z)을 입력해 주세요.', 'error');
+                        customWordInput.focus();
+                        return;
+                    }
+                    startAutoDialSequence({
+                        word: letters,
+                        number: digits,
+                        destTitle: `비밀 회선 (${letters})`,
+                        destDesc: `영문 암호 [${letters} → ${digits}] 연결 완료.`
+                    });
+                });
+
+                // -------------------- 14. 자동 시연 · 초기화 · 복귀 --------------------
+                quickDemoBtn.addEventListener('click', async () => {
+                    if (isDialing) return;
+                    await initAudio();
+                    if (currentPage !== 1) {
+                        goToPage(1);
+                        await wait(900);
+                    }
+                    document.getElementById('mainFishingDialBtn').click();
+                });
+
+                function resetPhoneState() {
+                    dialSessionId++;
+                    isDialing = false;
+                    manualEnteredDigits = '';
+                    rotaryWheel.style.transition = 'transform 0.3s ease';
+                    rotaryWheel.style.transform = 'rotate(0deg)';
+                    phonePhotoStage.classList.remove('phone-ringing');
+                    phoneSceneWrap.classList.remove('phone-scene-zoom');
+                    activeDigitBadge.classList.add('opacity-0', 'scale-75');
+                    connectingOverlay.classList.add('hidden');
+                    connectingOverlay.classList.remove('flex');
+                    connectProgressBar.style.width = '0%';
+                    statusLed.className = 'w-2.5 h-2.5 rounded-full bg-amber-400/60';
+                    dialStatusText.textContent = 'OFF-HOOK · 347-4464';
+                    renderCipherSlots('FISHING', '3474464', 0);
+                }
+
+                resetDialBtn.addEventListener('click', resetPhoneState);
+
+                backToDirectoryBtn.addEventListener('click', () => {
+                    nextPageView.classList.add('hidden');
+                    introView.classList.remove('hidden');
+                    resetPhoneState();
+                    goToPage(0);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+
+                // -------------------- 15. 회전효과 & 사운드 토글 --------------------
+                toggleOverlayBtn.addEventListener('click', () => {
+                    overlayEnabled = !overlayEnabled;
+                    rotaryDialOverlay.classList.toggle('opacity-0', !overlayEnabled);
+                    rotaryDialOverlay.classList.toggle('pointer-events-none', !overlayEnabled);
+                    toggleOverlayBtn.innerHTML = `<span class="w-2 h-2 rounded-full ${overlayEnabled ? 'bg-emerald-400' : 'bg-stone-500'}"></span> 회전효과: ${overlayEnabled ? 'ON' : 'OFF'}`;
+                });
+
+                soundToggleBtn.addEventListener('click', () => {
+                    soundEnabled = !soundEnabled;
+                    soundOnIcon.classList.toggle('hidden', !soundEnabled);
+                    soundOffIcon.classList.toggle('hidden', soundEnabled);
+                    soundLabel.textContent = soundEnabled ? '소리 ON' : '소리 OFF';
+                });
+
+                // -------------------- 16. 초기 실행 --------------------
+                buildDialHoles();
+                updateBookPages();
+                updateCustomCipherPreview();
+                renderCipherSlots('FISHING', '3474464', 0);
+                initFixedBackgroundPhoto();
+
+            } catch (error) {
+                console.error('인덱스 v10 초기화 오류:', error);
+            }
+        });
+    </script>
+</body>
+</html>
